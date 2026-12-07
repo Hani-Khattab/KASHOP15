@@ -1,14 +1,17 @@
-﻿using KASHOP.DAL.DTO.Requests;
+﻿using KASHOP.BLL.Common;
+using KASHOP.DAL.DTO.Requests;
 using KASHOP.DAL.DTO.Responses;
 using KASHOP.DAL.Models;
 using Mapster;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Identity.Client.NativeInterop;
 using Microsoft.IdentityModel.Tokens;
 using System;
 using System.Collections.Generic;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Claims;
 using System.Text;
 
@@ -32,13 +35,13 @@ namespace KASHOP.BLL
             _emailService = EmailService;
         }
 
-        async Task<(bool success, List<string> Errors)> IAuthService.RegisterAsync(RegisterRequest request)
+       public async Task<Result<bool>>RegisterAsync(RegisterRequest request)
         {
             var user = request.Adapt<ApplicationUser>();
             var result = await _userManager.CreateAsync(user,request.Password);
 
             if (!result.Succeeded)
-                return (false, result.Errors.Select(e => e.Description).ToList());
+                return Result<bool>.Validation(result.Errors.Select(e => e.Description).ToList());
 
             var token = await _userManager.GenerateEmailConfirmationTokenAsync(user);
             var encodedToken = Uri.EscapeDataString(token);
@@ -51,64 +54,51 @@ namespace KASHOP.BLL
                 $"<a href= '{link}' > Confirm Email </a>" +
                 "</div>"
                 );
-            
-            Console.WriteLine("link Is :");
-            Console.WriteLine(link);
 
             await _userManager.AddToRoleAsync(user,"User");
-            return (true, [] );
+            return Result<bool>.Success(true);
 
             
         }
 
-        public async Task<(bool success , List<string> Errors , LoginResponse response)>LoginAsync(LoginRequest request)
+        public async Task<Result<LoginResponse>> LoginAsync(LoginRequest request)
         {
             var user = await _userManager.FindByEmailAsync(request.Email);
-
-            if (user is null)
-                return (false, ["invalid email or password"], null);
+               if (user is null)
+                return Result<LoginResponse>.UnAuthorized(["invalid email or password"]);
 
             var result = await _signinManager.CheckPasswordSignInAsync(user , request.Password , true);
 
             if (result.IsNotAllowed)
             {
-                return (false, ["Confirm Your Email"] , null);
+                return Result<LoginResponse>.UnAuthorized(["Please Confirm Your Email"]);
             }
 
             if (result.IsLockedOut)
-                return (false, ["Account currently is locked "] , null);
+                return Result<LoginResponse>.UnAuthorized(["Account currently is locked "]);
 
 
-            if(!result.Succeeded)
-                return (false, ["invalid email or password"], null);
+            if (!result.Succeeded)
+                return Result<LoginResponse>.UnAuthorized(["invalid email or password"]);
+
 
             var token = await _tokenService.GenerateJwt(user);
-            var response = new LoginResponse()
-            {
-                Token = token
-            };
-
-                return (true, [], response);
+            return Result<LoginResponse>.Success(new LoginResponse { Token = token });
 
         }
 
-        public async Task<(bool Success , string?Error)>ConfirmEmailAsync(string userId , string token)
+        public async Task<Result<bool>>ConfirmEmailAsync(string userId , string token)
         {
             var user = await _userManager.FindByIdAsync(userId);
             if (user is null)
-                return (false, "invalid confirmation Link");
+            return Result<bool>.Validation(["invalid confirmation Link"]);
 
             if (user.EmailConfirmed)
-                return (true, null);
+                return Result<bool>.Success(true);
 
             var result = await _userManager.ConfirmEmailAsync(user, token);
-            return result.Succeeded?(true,null): ( false, "Invalid or expired confirmation link");
-        }
-
-        
-
+            return result.Succeeded? Result<bool>.Success(true):Result<bool>.Validation (["Invalid or expired confirmation link"]);
     }
-
-
+    }
     }
 
