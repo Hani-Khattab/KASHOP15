@@ -1,9 +1,12 @@
 
 using KASHOP.BLL;
+using KASHOP.BLL.Extensions;
 using KASHOP.BLL.Settings;
 using KASHOP.DAL.Data;
+using KASHOP.DAL.Extensions;
 using KASHOP.DAL.Models;
 using KASHOP.DAL.Repositories;
+using KASHOP.PL.Extenstions;
 using KASHOP.PL.Utils;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -29,70 +32,11 @@ namespace KASHOP.PL
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
             builder.Services.AddOpenApi();
 
-
-            builder.Services.Configure<RequestLocalizationOptions>(options => {
-                options.SetDefaultCulture(SupportedLanguages.Default);
-                options.AddSupportedCultures(SupportedLanguages.Languages);
-                options.AddSupportedUICultures(SupportedLanguages.Languages);
-                options.RequestCultureProviders = new List<IRequestCultureProvider>
-                {
-                    new AcceptLanguageHeaderRequestCultureProvider()
-                };
-            });
-
-            builder.Services.AddIdentity<ApplicationUser , IdentityRole  > (Options =>
-            {
-                Options.Password.RequiredLength = 8;
-                Options.Password.RequireDigit = true; // 0-9
-                Options.Password.RequireUppercase = true; // A-Z
-                Options.Password.RequireLowercase = true; // a-z
-                Options.Password.RequireNonAlphanumeric = true; // @!#$
-                Options.Lockout.MaxFailedAccessAttempts = 5;
-                Options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
-                Options.SignIn.RequireConfirmedEmail = true;
-                Options.SignIn.RequireConfirmedEmail = true;
-            }).AddEntityFrameworkStores<ApplicationDbContext>()
-              .AddDefaultTokenProviders();
-
-
-
-            builder.Services.AddAuthentication(options =>
-            {
-                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-            }
-            )
-                .AddJwtBearer(options =>
-              {
-                  options.TokenValidationParameters = new TokenValidationParameters
-                  {
-                      ValidateIssuer = true,
-                      ValidateAudience = true,
-                      ValidateLifetime = true,
-                      ValidateIssuerSigningKey = true,
-                      ValidIssuer = builder.Configuration["Jwt:Issuer"],
-                      ValidAudience = builder.Configuration["Jwt:Audience"],
-                      IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:SecretKey"]))
-                  };
-              });
-
-
-            builder.Services.AddScoped<IGenericRepository<Category>, GenericRepository<Category>>();
-            builder.Services.AddScoped<IGenericRepository<Product>, GenericRepository<Product>>();
-            builder.Services.AddScoped<ICategoryService, CategoryService>();
-            builder.Services.AddScoped<IFileService, FileService>();
-            builder.Services.AddScoped<IProductService, ProductService>();
-            builder.Services.AddScoped<ISeedData , RoleSeedData>();
-            builder.Services.AddScoped<IAuthService, AuthService>();
-            builder.Services.AddScoped<ITokenService, TokenService>();
-            builder.Services.AddScoped<IEmailService, EmailService>();
-
-            builder.Services.AddDbContext<ApplicationDbContext>(options =>
-                                     options.UseSqlServer(builder.Configuration.GetConnectionString("DeafultConnection")));
-
-            MapsterConfig.RegisterMappings();
-
-
+            builder.Services.AddDataAccessLayer(builder.Configuration);
+            builder.Services.AddBussinessLogicLayer();
+            builder.Services.AddAuthenticationConfig(builder.Configuration);
+            builder.Services.AddLocalizationConfig();
+            builder.Services.AddSeeders();
 
             var app = builder.Build();
             app.UseRequestLocalization(app.Services.GetRequiredService<IOptions<RequestLocalizationOptions>>().Value);
@@ -104,11 +48,8 @@ namespace KASHOP.PL
             }
 
             app.UseHttpsRedirection();
-
             app.UseAuthorization();
             app.UseStaticFiles();
-
-
             app.MapControllers();
 
             using (var scope = app.Services.CreateScope())
