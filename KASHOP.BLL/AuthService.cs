@@ -71,16 +71,12 @@ namespace KASHOP.BLL
 
             if (result.IsNotAllowed)
             {
-                return Result<LoginResponse>.UnAuthorized(["Please Confirm Your Email"]);
+                return Result<LoginResponse>.Forbidden(["Please Confirm Your Email"]);
             }
-
             if (result.IsLockedOut)
-                return Result<LoginResponse>.UnAuthorized(["Account currently is locked "]);
-
-
+                return Result<LoginResponse>.Forbidden(["Account currently is locked "]);
             if (!result.Succeeded)
                 return Result<LoginResponse>.UnAuthorized(["invalid email or password"]);
-
 
             var token = await _tokenService.GenerateJwt(user);
             return Result<LoginResponse>.Success(new LoginResponse { Token = token });

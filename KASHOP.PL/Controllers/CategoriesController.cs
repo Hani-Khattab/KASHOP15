@@ -3,6 +3,7 @@ using KASHOP.DAL.Data;
 using KASHOP.DAL.DTO.Requests;
 using KASHOP.DAL.Models;
 using KASHOP.DAL.Repositories;
+using KASHOP.PL.Extenstions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -16,7 +17,7 @@ namespace KASHOP.PL.Controllers
     public class CategoriesController : ControllerBase
     {
         private readonly ICategoryService _service;
-        public CategoriesController (ICategoryService service) 
+        public CategoriesController(ICategoryService service)
         {
             _service = service;
         }
@@ -24,12 +25,12 @@ namespace KASHOP.PL.Controllers
 
 
         [HttpGet("")]
-        
-        public async Task <IActionResult> Index(CancellationToken cancellationToken) {
 
-        var categories = await _service.GetAllAsync(cancellationToken);
+        public async Task<IActionResult> Index(CancellationToken cancellationToken) {
 
-          
+            var categories = await _service.GetAllAsync(cancellationToken);
+
+
             return Ok(categories);
         }
 
@@ -38,31 +39,29 @@ namespace KASHOP.PL.Controllers
         public async Task<IActionResult> Create(CategoryRequest request, CancellationToken cancellationToken)
         {
             var result = await _service.CreateAsync(request, cancellationToken);
-            return result ? Ok(result) : BadRequest();
+            return result.IsSuccess ? Ok(result) : result.ToErrorResponse();
         }
         [HttpGet("{id}")]
 
         public async Task<IActionResult> GetById(int id, CancellationToken cancellationToken)
         {
-            var result = await _service.GetByIdAsync( id, cancellationToken);
-            return result is not null ? Ok(result) : BadRequest();
+            var result = await _service.GetByIdAsync(id, cancellationToken);
+            return result.IsSuccess ? Ok(result) : result.ToErrorResponse();
         }
 
-
+        [HttpPut("{id}")]
+        public async Task<IActionResult> Update(int id,CategoryRequest request, CancellationToken cancellationToken)
+        {
+            var result = await _service.UpdateAsync(id,request ,cancellationToken);
+            return result.IsSuccess ? Ok(result) : result.ToErrorResponse();
+        }
 
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete( int id , CancellationToken cancellationToken)
         {
             var result = await _service.DeleteAsync(id, cancellationToken);
-            if (result.IsSuccess) return NoContent();
-            else if (result.ErrorType == BLL.Common.ErrorType.NotFound)
-                return NotFound(new {errors = result.Errors});
 
-            else if (result.ErrorType == BLL.Common.ErrorType.Conflict)
-                return Conflict(new {errors =result.Errors});
-
-            else
-                return BadRequest(new {errors = result.Errors});
+            return result.IsSuccess ? NoContent() : result.ToErrorResponse();
         }
         
     }
